@@ -23,6 +23,11 @@
    panel never opened), deliberately NOT a uiOutput that rebuilds the plot.
    Here the canvas is simply shown or hidden; the heading renders either way
    and says what is there instead of a chart.
+
+   THE CHAPTER SECTIONS. "Rate by firm profile" and "Why rates differ"
+   (across) and "Rate by firm profile" (By country) translate the chapter draft "Business
+   Income Taxes" of 20 Nov 2026. Their data, charts and prose are in
+   chapter.js, heat.js and chapter-text.js; this file only mounts them.
    ========================================================================= */
 
 import { h, fill } from "../../ui/dom.js";
@@ -35,21 +40,46 @@ import { wireDownloads, today } from "../../core/download.js";
 import * as F from "./figures.js";
 import * as T from "./tables.js";
 import * as TXT from "./text.js";
+import * as C from "./chapter.js";
+import * as HT from "./heat.js";
+import * as CT from "./chapter-text.js";
 
 const TOPIC = "btax";
 
 /* The fields a shared link carries, after the topic and the view.
    Anything equal to its default is omitted, so the common URL stays
    `#/btax`. */
-const SHARE_FIELDS = ["scope", "section", "code"];
+const SHARE_FIELDS = ["scope", "panel", "layer", "section", "code", "size", "age"];
+
+/* The profile table's two filters, as the URL spells them. */
+const SIZE_KEYS = { all: "all", simplified: "Simplified regime", smaller: "Smaller",
+                    middle: "Middle", larger: "Larger" };
+const SIZE_PILLS = { all: "All", simplified: "Simplified regime", smaller: "Smaller",
+                     middle: "Middle", larger: "Larger" };
+const AGE_PILLS = { both: "Both", established: "Established", younger: "Younger" };
 
 export async function mount({ el, db, selection = {}, persist = null }) {
   const K = constants();
-  const [citRate, citMatrix, regimes, rateSchedule] =
-    await db.load("bt_cit_rate", "bt_cit_matrix", "bt_regimes", "bt_rate_schedule");
+  const [citRate, citMatrix, regimes, rateSchedule,
+         profileGrid, moments, sources, r2, dist] =
+    await db.load("bt_cit_rate", "bt_cit_matrix", "bt_regimes", "bt_rate_schedule",
+                  "bt_profile_grid", "bt_layer_moments", "bt_layer_sources",
+                  "bt_layer_r2", "bt_layer_dist");
 
-  const rateFrames = { citRate };
   const schedFrames = { rateSchedule };
+
+  /* The chapter sections are APPENDED to the lists constants.json carries, so
+     the original sections keep their ids, their order and their defaults. */
+  const ACROSS_SECTIONS = [...K.BTAX_SECTIONS, ...C.ACROSS_ADDED];
+  const ACROSS_LABELS = { ...K.BTAX_SECTION_LABELS, ...C.ACROSS_LABELS };
+  const WITHIN_SECTIONS = [...K.BTAX_WITHIN_SECTIONS, ...C.WITHIN_ADDED];
+  const WITHIN_LABELS = { ...K.BTAX_WITHIN_SECTION_LABELS, ...C.WITHIN_LABELS };
+
+  /* The short label is the one the rate chart already uses ("California");
+     the full name ("US - California") goes in tooltips. */
+  const shortLabel = new Map(citRate.toRows().map((r) => [r.code, r.label]));
+  const labelOf = (code) => shortLabel.get(code) ?? K.BTAX_CODE_TO_NAME[code] ?? code;
+  const nameOf = (code) => K.BTAX_CODE_TO_NAME[code] ?? labelOf(code);
 
   const switchEl = h("div");
   const masthead = topicTitle("Business taxes", null, switchEl);
@@ -64,9 +94,25 @@ export async function mount({ el, db, selection = {}, persist = null }) {
   });
   el.append(masthead, across.el, within.el);
 
-  /* ---- across: one section, so no pill row is rendered ------------------ */
+  /* ---- across: the rate, then the chapter's four sections -------------- */
+  /* A block is a heading, an HTML body and a footer: the chapter's tables are
+     HTML, not plotly, so they do not go through gridCell. */
+  const block = () => {
+    const heading = h("div");
+    const body = h("div");
+    const footer = h("div");
+    return { heading, body, footer,
+             el: h("div.across-cell.across-cell-full.bt-block", null, heading, body, footer) };
+  };
   const cellRate = gridCell(K.BT_CELL_H_RATE, { id: "btax-across-plot_rate" });
-  const sectionsAcross = [sectionShell("rate", cellRate.el)];
+  const profileBlock = block();
+  const cellDrivers = gridCell(400, { id: "btax-across-plot_drivers" });
+  const matrixBlock = block();
+  const sectionsAcross = [
+    sectionShell("rate", cellRate.el),
+    sectionShell("profile", profileBlock.el),
+    sectionShell("drivers", cellDrivers.el, matrixBlock.el),
+  ];
   fill(across.slots.main, sectionsAcross.map((s) => s.el));
 
   /* ---- within: two sections -------------------------------------------- */
@@ -84,9 +130,13 @@ export async function mount({ el, db, selection = {}, persist = null }) {
      tables stay uncapped. */
   const rulesHost = h("div.across-cell.across-cell-full.btax-text-section");
 
+  const withinProfile = block();
+  const cellDist = gridCell(C.H.dist, { id: "btax-within-plot_dist" });
+
   const sectionsWithin = [
     sectionShell("schedule", scheduleCell),
     sectionShell("rules", rulesHost),
+    sectionShell("profile", withinProfile.el, cellDist.el),
   ];
   fill(within.slots.main, sectionsWithin.map((s) => s.el));
 
@@ -94,9 +144,28 @@ export async function mount({ el, db, selection = {}, persist = null }) {
   const store = createStore({
     view: "across",
     scope: "all",                              /* all | lac */
-    section: K.BTAX_WITHIN_SECTIONS[0],
+    panel: ACROSS_SECTIONS[0],                 /* the across section */
+    layer: C.LAYERS[0],                        /* b2 | b3 | b4, for "drivers" */
+    section: WITHIN_SECTIONS[0],               /* the By-country section */
     code: K.BTAX_WITHIN_DEFAULT,
-  }, { onRender: render });
+    size: "all",                               /* the profile table's rows */
+    age: "both",                               /* and its cells */
+  }, {
+    onRender: render,
+    /* A shared link is typed by hand often enough to arrive with a value no
+       pill offers; it falls back to the default instead of hiding every
+       section. */
+    normalize: (s) => ({
+      ...s,
+      scope: s.scope === "lac" ? "lac" : "all",
+      panel: ACROSS_SECTIONS.includes(s.panel) ? s.panel : ACROSS_SECTIONS[0],
+      layer: C.LAYERS.includes(s.layer) ? s.layer : C.LAYERS[0],
+      section: WITHIN_SECTIONS.includes(s.section) ? s.section : WITHIN_SECTIONS[0],
+      code: K.BTAX_WITHIN_CODES.includes(s.code) ? s.code : K.BTAX_WITHIN_DEFAULT,
+      size: s.size in SIZE_KEYS ? s.size : "all",
+      age: s.age in AGE_PILLS ? s.age : "both",
+    }),
+  });
 
   /* Seed from the URL before the first render, so a shared link opens on
      what it names rather than on the default and then jumping. */
@@ -115,18 +184,43 @@ export async function mount({ el, db, selection = {}, persist = null }) {
   }
 
   const pick = (key) => (value) => store.set({ [key]: value });
+  const pills = (labels, active, onPick) => pillGroup(
+    Object.entries(labels).map(([value, label]) => ({ value, label })), active, onPick);
+
+  /* ---- what the tables remember between renders ------------------------ */
+  /* The rankings are NOT in the URL: they are a way of
+     reading a table, not a selection anybody would share. They survive a
+     change of filter, so a reader who ranked by manufacturing can switch to
+     Latin America only and keep the ranking. */
+  const tableUi = { profileSort: null, matrixSort: null };
+
+  /* A header click: a new column ranks high to low, the same one flips, and
+     null (the reset button) goes back to the chapter's order. */
+  const sortWith = (field) => (key) => {
+    const cur = tableUi[field];
+    tableUi[field] = key === null ? null
+      : cur?.key === key ? { key, dir: cur.dir === "desc" ? "asc" : "desc" }
+      : { key, dir: "desc" };
+    store.render();
+  };
+
+  /* A jurisdiction's name in any table opens its own page. */
+  const openProfile = (code) => {
+    store.set({ view: "within", section: "profile", code });
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
 
   function renderControls(s) {
     fill(switchEl, viewSwitch(s.view, "Business taxes view",
                               (view) => store.set({ view })));
 
-    /* BTAX_SECTIONS is down to one entry, so sectionBar() returns null and no
-       pill row is mounted -- "Choose a section" over a single pill is a
-       control with nothing to choose. The filter bar then becomes the LEAD row
-       and drops its top border: a separator with nothing above it reads as a
-       stray rule across the card. */
-    const acrossSections = sectionBar(K.BTAX_SECTIONS, K.BTAX_SECTION_LABELS,
-                                      "rate", () => {});
+    /* Five sections now: the rate, then the chapter's four. The Jurisdictions
+       pill is shared by all of them -- in the chapter "all 16" against "Latin
+       America only" is THE comparison, and in "drivers" it also picks the
+       pooled sample. sectionBar() still returns null for a single section, in
+       which case the filter bar becomes the lead row. */
+    const acrossSections = sectionBar(ACROSS_SECTIONS, ACROSS_LABELS,
+                                      s.panel, pick("panel"));
     fill(across.slots.topControls,
       acrossSections,
       filterBar([
@@ -134,14 +228,29 @@ export async function mount({ el, db, selection = {}, persist = null }) {
                    pillGroup(Object.entries(K.BTAX_RATE_SCOPES)
                                .map(([value, label]) => ({ value, label })),
                              s.scope, pick("scope"))),
+        s.panel === "drivers"
+          ? filterCell("Profiles counted",
+                       pillGroup(C.LAYERS.map((value) => ({ value, label: C.LAYER_LABELS[value] })),
+                                 s.layer, pick("layer")))
+          : null,
+        s.panel === "profile"
+          ? filterCell("Firm size", pills(SIZE_PILLS, s.size, pick("size")))
+          : null,
+        s.panel === "profile"
+          ? filterCell("Firm age", pills(AGE_PILLS, s.age, pick("age")))
+          : null,
       ], { isLead: acrossSections === null }));
 
     /* The within view IS sectioned, and its flag row drives both sections. */
     fill(within.slots.topControls,
       /* Its OWN label vector: the two section lists do not share one, and
          using the across labels here renders the raw section ids. */
-      sectionBar(K.BTAX_WITHIN_SECTIONS, K.BTAX_WITHIN_SECTION_LABELS, s.section,
-                 pick("section")));
+      sectionBar(WITHIN_SECTIONS, WITHIN_LABELS, s.section, pick("section")),
+      /* One jurisdiction's table always shows its four sizes, so only the
+         age filter applies here. */
+      s.section === "profile"
+        ? filterBar([filterCell("Firm age", pills(AGE_PILLS, s.age, pick("age")))])
+        : null);
 
     fill(within.slots.plotControls, flagRow({
       /* The label is the CODE (US-CA); the title and hover overlay carry the
@@ -172,10 +281,18 @@ export async function mount({ el, db, selection = {}, persist = null }) {
     within.el.hidden = isAcross;
 
     if (isAcross) {
-      const fig = F.rateFigure(rateFrames, s);
-      fill(cellRate.heading, chartHeading(...Object.values(TXT.rateHeading(s.scope))));
-      window.Plotly.react(cellRate.plot, fig.data, fig.layout, fig.config);
-      fill(cellRate.footer, chartFooter(TXT.FOOTER.rate));
+      for (const sec of sectionsAcross) sec.show(sec.id === s.panel);
+      if (s.panel !== "rate") return renderChapter(s);
+
+      /* THE CHAPTER'S GENERAL RATE, not the August workbook's DF1 headline:
+         the Word is the source of truth, and the two disagreed for Honduras,
+         Ecuador, Brazil, Argentina and the U.S. states. See generalRates()
+         in chapter.js. F.rateFigure, TXT.rateHeading and TXT.FOOTER.rate are
+         no longer called. */
+      const fig = C.generalRateFigure({ profileGrid }, s, labelOf);
+      const general = C.generalRates({ profileGrid });
+      draw(cellRate, fig, CT.rateHeading(s.scope, general, labelOf),
+           CT.rateFooter(s.scope !== "lac", general, labelOf));
       /* The WHOLE CIT matrix stays downloadable here even though nothing
          renders it on this page. In Shiny it had to be set in an observe()
          rather than inside a renderUI for exactly that reason -- a download
@@ -184,6 +301,8 @@ export async function mount({ el, db, selection = {}, persist = null }) {
     }
 
     for (const sec of sectionsWithin) sec.show(sec.id === s.section);
+
+    if (s.section === "profile") return renderWithinProfile(s);
 
     if (s.section === "schedule") {
       const fig = F.scheduleFigure(schedFrames, s);
@@ -211,6 +330,106 @@ export async function mount({ el, db, selection = {}, persist = null }) {
       T.regimesBlock(regimes, s.code));
     return { table: T.citDownload(citMatrix).filter((r) => r.Country
       === (K.BTAX_CODE_TO_NAME[s.code] ?? s.code)) };
+  }
+
+  /* ---- the chapter sections --------------------------------------------- */
+  function draw(cell, fig, heading, footer) {
+    fill(cell.heading, chartHeading(heading.title, heading.description));
+    window.Plotly.react(cell.plot, fig.data, fig.layout, fig.config);
+    fill(cell.footer, chartFooter(footer));
+  }
+
+  function fillBlock(b, heading, body, footer) {
+    fill(b.heading, heading ? chartHeading(heading.title, heading.description) : null);
+    fill(b.body, body);
+    fill(b.footer, footer ? chartFooter(footer) : null);
+  }
+
+  const rateKey = (anySplit) => HT.heatLegend({
+    label: "Statutory rate", ticks: [0, 10, 20, 30, 40, 50], max: C.RATE_MAX,
+    split: anySplit,
+  });
+
+  function renderChapter(s) {
+    const withUs = s.scope !== "lac";
+    const codes = C.chapterCodes(moments, s.scope);
+
+    if (s.panel === "profile") {
+      const grid = profileGrid.toRows();
+      const size = SIZE_KEYS[s.size];
+      const { table, anySplit } = HT.profileTable(grid, codes, {
+        labelOf, nameOf, size, age: s.age,
+        ariaLabel: "Statutory corporate income tax rate by jurisdiction, firm size and sector",
+        sort: tableUi.profileSort, onSort: sortWith("profileSort"), onPick: openProfile,
+      });
+      fillBlock(profileBlock, CT.profileHeading(s.scope),
+                [rateKey(anySplit),
+                 HT.hint(size === "all"
+                   ? "Click a sector to rank the jurisdictions by its rate (middle-size firms,"
+                     + " the chapter's benchmark) and a jurisdiction to open its own page."
+                     + " Hover a cell for the detail."
+                   : "Click a sector to rank the jurisdictions by its rate and a jurisdiction"
+                     + " to open its own page. Hover a cell for the detail."),
+                 table],
+                CT.profileFooter(withUs));
+      return { table: HT.profileDownload(grid, codes, labelOf, { size, age: s.age }) };
+    }
+
+    /* drivers */
+    const fig = C.driversFigure({ r2 }, s);
+    /* The chart sizes itself to its bar count: 4 dimensions in the basic
+       layer, 14 once everything is counted. */
+    cellDrivers.plot.style.height = `${fig.height}px`;
+    draw(cellDrivers, fig, CT.driversHeading(s.layer, s.scope, r2.toRows()),
+         CT.DRIVERS_FOOTER);
+    bindDriversClick();
+    fillBlock(matrixBlock, CT.matrixHeading(s.layer),
+              [HT.hint("Click a column, or a bar in the chart above, to rank the jurisdictions"
+                       + " by it; click a jurisdiction to open its own page."),
+               HT.driversTable(sources.toRows(), codes, {
+                 layer: s.layer, labelOf, nameOf,
+                 sort: tableUi.matrixSort, onSort: sortWith("matrixSort"),
+                 onPick: openProfile,
+               })],
+              CT.matrixFooter(withUs));
+    return { table: C.driversDownload({ r2, sources }, s, codes, labelOf) };
+  }
+
+  /* Plotly attaches .on() to the div at its first draw, so the chart clicks
+     are bound after it, once. */
+  let driversBound = false;
+  function bindDriversClick() {
+    if (driversBound || typeof cellDrivers.plot.on !== "function") return;
+    driversBound = true;
+    /* A bar ranks the table below by that dimension; the jurisdiction bar,
+       which has no column, puts the table back in the chapter's order. */
+    cellDrivers.plot.on("plotly_click", (ev) => {
+      const factor = ev?.points?.[0]?.y;
+      if (!factor) return;
+      tableUi.matrixSort = C.SOURCES.includes(factor) ? { key: factor, dir: "desc" } : null;
+      store.render().then(() => {
+        matrixBlock.el.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    });
+  }
+
+  function renderWithinProfile(s) {
+    const withUs = s.code.startsWith("US-");
+    const grid = profileGrid.toRows().filter((r) => r.code === s.code);
+    const { table, anySplit } = HT.profileTable(grid, [s.code], {
+      labelOf, nameOf, age: s.age,
+      ariaLabel: `Statutory corporate income tax rate in ${nameOf(s.code)} by firm size and sector`,
+    });
+    const profileNote = CT.profileFooter(withUs);
+    fillBlock(withinProfile, CT.withinProfileHeading(s.code, moments.toRows(), labelOf),
+              [rateKey(anySplit && s.age === "both"),
+               HT.hint("Hover a cell for the detail: the rate and how far it sits from the"
+                       + " jurisdiction's general rate."),
+               table],
+              { note: profileNote.note });
+    const fig = C.distFigure({ dist }, s, labelOf);
+    draw(cellDist, fig, CT.DIST_HEADING, CT.distFooter(withUs));
+    return { table: HT.profileDownload(grid, [s.code], labelOf, { age: s.age }) };
   }
 
   /* The whole 17 x 11 CIT matrix stays downloadable from the across drawer

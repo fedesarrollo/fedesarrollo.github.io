@@ -8,13 +8,14 @@ import { constants } from "../../core/format.js";
 
 export const VIEW_SUBTITLE = {
   across:
-    "Sixteen jurisdictions: the eleven Latin American countries the report covers, Spain,"
-    + " and four U.S. states (California, Florida, New York and Texas), which are kept"
-    + " apart because interstate variation is what this chapter is about.",
+    "Sixteen jurisdictions, with tax codes as of early 2026: the eleven Latin American"
+    + " countries the report covers and, as higher-income comparators, Spain and four U.S."
+    + " states (California, Florida, New York and Texas), where combined federal and state"
+    + " rules differ from state to state.",
   within:
-    "One jurisdiction at a time: its bracket schedule where the workbook carries one, and"
+    "One jurisdiction at a time: its bracket schedule where the workbook carries one,"
     + " everything it legislates — the corporate income tax row and every simplified or"
-    + " special regime it operates.",
+    + " special regime it operates — and its rate for each firm profile.",
 };
 
 export function rateHeading(scope) {

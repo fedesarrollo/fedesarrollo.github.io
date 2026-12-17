@@ -1,0 +1,342 @@
+/* ============================================================================
+   btax-chapter.css - the heat tables of the Business Income Taxes chapter
+   ============================================================================
+   Markup: assets/js/modules/btax/heat.js. Loaded after widgets.css; nothing
+   here targets a class any other module uses.
+
+   THE TABLE SCROLLS INSIDE ITS OWN BOX. Sixteen jurisdictions x four sizes is
+   64 rows, and the sector header has to stay readable while they scroll; a
+   sticky header only sticks inside the nearest scrolling ancestor, so the
+   wrapper is that ancestor (max-height + overflow), not the page.
+   ========================================================================= */
+
+.bt-block + .bt-block,
+.across-cell + .bt-block {
+  margin-top: 28px;
+}
+
+/* ---- the scale key ------------------------------------------------------ */
+.bt-heat-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 32px;
+  margin: 4px 0 12px;
+}
+
+.bt-heat-key {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.bt-heat-key-label {
+  font-size: 0.8125rem;
+  color: var(--fede-gris-texto);
+}
+
+.bt-heat-key-bar {
+  position: relative;
+  width: 320px;
+  padding-bottom: 18px;
+}
+
+.bt-heat-key-ramp {
+  height: 12px;
+  border-radius: 2px;
+  border: 1px solid var(--fede-hairline);
+}
+
+.bt-heat-key-ticks span {
+  position: absolute;
+  top: 15px;
+  transform: translateX(-50%);
+  font-size: 0.75rem;
+  color: var(--fede-gris-texto);
+  font-variant-numeric: tabular-nums;
+}
+
+.bt-heat-split-swatch {
+  width: 28px;
+  height: 20px;
+  border: 1px solid var(--fede-hairline);
+  background: linear-gradient(to bottom right, #AEC5FE calc(50% - 0.5px), #2E5BD1 calc(50% + 0.5px));
+}
+
+/* ---- the table ---------------------------------------------------------- */
+.bt-heat-wrap {
+  width: 100%;
+  max-height: min(78vh, 1000px);
+  overflow: auto;
+  border: 1px solid var(--fede-hairline);
+  border-radius: 3px;
+  background: var(--white);
+}
+
+.bt-heat-wrap.is-short {
+  max-height: none;
+}
+
+/* The per-jurisdiction matrices have as few as four value columns; at 100%
+   width those stretch to 250px each. They take their natural width instead,
+   up to the page. */
+.bt-heat-wrap.is-fit {
+  width: fit-content;
+  max-width: 100%;
+}
+
+.bt-heat-wrap.is-fit .bt-heat td {
+  min-width: 84px;
+}
+
+.bt-heat {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--fede-texto);
+}
+
+.bt-heat thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--white);
+  padding: 8px 6px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--fede-gris-texto);
+  text-align: center;
+  vertical-align: bottom;
+  border-bottom: 2px solid var(--fede-hairline);
+}
+
+.bt-heat thead th.bt-heat-corner {
+  text-align: left;
+}
+
+.bt-heat thead th:first-child,
+.bt-heat tbody tr > th:first-child {
+  padding-left: 10px;
+}
+
+.bt-heat thead th.bt-heat-sticky {
+  left: 0;
+  z-index: 3;
+}
+
+.bt-heat td {
+  height: 30px;
+  min-width: 56px;
+  padding: 0 4px;
+  text-align: center;
+  white-space: nowrap;
+  border-right: 1px solid var(--white);
+  border-bottom: 1px solid var(--white);
+  position: relative;
+}
+
+/* A visible outline on the cell under the pointer: the fill alone does not
+   say which cell the tooltip belongs to. */
+.bt-heat td:hover {
+  outline: 2px solid var(--fede-texto);
+  outline-offset: -2px;
+}
+
+.bt-heat tbody th {
+  font-weight: 400;
+  text-align: left;
+  white-space: nowrap;
+  background: var(--white);
+}
+
+.bt-heat .bt-heat-juris {
+  padding: 0 14px 0 10px;
+  font-weight: 600;
+  vertical-align: middle;
+  border-bottom: 1px solid var(--fede-hairline);
+}
+
+.bt-heat .bt-heat-sticky {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+}
+
+.bt-heat .bt-heat-size {
+  padding: 0 12px 0 0;
+  font-size: 0.8125rem;
+  color: var(--fede-gris-texto);
+}
+
+/* One jurisdiction per <tbody>: a rule between groups, so the four size rows
+   read as one block. */
+.bt-heat-profile tbody + tbody tr:first-child > * {
+  border-top: 3px solid var(--white);
+  box-shadow: inset 0 1px 0 var(--fede-hairline);
+}
+
+.bt-heat-profile tbody tr:last-child .bt-heat-size {
+  border-bottom: 1px solid var(--fede-hairline);
+}
+
+/* A cell whose established and younger rates differ. */
+.bt-heat-split span {
+  position: absolute;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.bt-heat-split .bt-split-a { top: 3px; left: 5px; }
+.bt-heat-split .bt-split-b { bottom: 3px; right: 5px; }
+
+.bt-heat .bt-heat-zero,
+.bt-heat .bt-heat-na {
+  color: var(--fede-gris-medio);
+  background: var(--white);
+  box-shadow: inset 0 0 0 1px #EEF1F8;
+}
+
+.bt-heat .bt-heat-on {
+  background: #D8E3FE;
+  font-weight: 600;
+}
+
+.bt-heat .bt-heat-flat {
+  text-align: left;
+  padding-left: 12px;
+  color: var(--fede-gris-medio);
+  font-style: italic;
+  background: var(--white);
+}
+
+.bt-heat .bt-heat-sigma {
+  font-weight: 600;
+  padding-right: 14px;
+  border-right: 2px solid var(--fede-hairline);
+}
+
+.bt-heat .bt-heat-total {
+  font-weight: 600;
+  text-align: right;
+  padding-right: 12px;
+  border-left: 2px solid var(--fede-hairline);
+}
+
+.bt-heat-matrix tbody tr + tr > * {
+  border-top: 1px solid var(--white);
+}
+
+.bt-heat-matrix .bt-heat-juris {
+  padding-right: 18px;
+  border-bottom: 1px solid #EEF1F8;
+}
+
+/* ===========================================================================
+   Interaction: sorting, links, crosshair, the marked row, the tooltip
+   =========================================================================== */
+.bt-heat-hint {
+  margin: 0 0 8px;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  color: var(--fede-gris-medio);
+}
+
+/* A header that ranks the table: it reads as a header until hovered. */
+.bt-heat .bt-sort {
+  all: unset;
+  cursor: pointer;
+  display: inline;
+  font: inherit;
+  color: inherit;
+  text-align: inherit;
+}
+
+.bt-heat .bt-sort:hover {
+  color: var(--fede-azul);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.bt-heat .bt-sort:focus-visible,
+.bt-heat .bt-juris-link:focus-visible {
+  outline: 2px solid var(--fede-azul);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+.bt-heat .bt-sort-mark {
+  font-weight: 700;
+}
+
+.bt-heat .bt-sort-reset {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--fede-azul);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.bt-heat thead th.is-sorted {
+  color: var(--fede-texto);
+  border-bottom-color: var(--fede-navy);
+}
+
+/* A jurisdiction's name opens its own page. */
+.bt-heat .bt-juris-link {
+  all: unset;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+  color: inherit;
+  text-decoration: underline dotted var(--fede-gris-medio);
+  text-underline-offset: 3px;
+}
+
+.bt-heat .bt-juris-link:hover {
+  color: var(--fede-azul);
+  text-decoration-color: var(--fede-azul);
+}
+
+/* The crosshair: the row and column headers of the cell under the pointer. */
+.bt-heat th.is-hot {
+  background: #EEF2FE;
+  color: var(--fede-texto);
+}
+
+/* One tooltip for the page, following the pointer. */
+.bt-tip {
+  position: fixed;
+  z-index: 1200;
+  display: none;
+  max-width: 300px;
+  padding: 8px 10px;
+  background: var(--white);
+  border: 1px solid var(--fede-hairline);
+  border-radius: 4px;
+  box-shadow: 0 4px 14px rgba(9, 28, 80, 0.12);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  color: var(--fede-gris-texto);
+  pointer-events: none;
+}
+
+.bt-tip.is-on {
+  display: block;
+}
+
+.bt-tip strong {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--fede-texto);
+}
+
+.bt-tip span {
+  display: block;
+}

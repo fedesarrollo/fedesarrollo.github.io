@@ -30,7 +30,7 @@
    ========================================================================= */
 
 import { h, fill } from "../../ui/dom.js";
-import { moduleLayout, singlePlotBody } from "../../ui/layout.js";
+import { moduleLayout, singlePlotBody, foldableTop } from "../../ui/layout.js";
 import { topicTitle, viewSwitch, filterBar, filterCell, pillGroup,
          flagRow, chartHeading, chartFooter, textSlider } from "../../ui/chrome.js";
 import { createStore } from "../../core/store.js";
@@ -100,8 +100,7 @@ export async function mount({ el, db, selection = {}, persist = null }) {
     tenureReady = true;
   };
 
-  const switchEl = h("div");
-  const masthead = topicTitle("Non-salary labor costs", null, switchEl);
+  const masthead = topicTitle("Non-salary labor costs", null, null);
 
   const across = moduleLayout({
     topic: TOPIC, view: "across", subtitle: TXT.VIEW_SUBTITLE.across,
@@ -112,6 +111,7 @@ export async function mount({ el, db, selection = {}, persist = null }) {
     detailLabel: "Regulation details", hasPlotControls: true,
   });
   el.append(masthead, across.el, within.el);
+  const { switchHosts } = foldableTop(el, [across, within]);
 
   const acrossBody = singlePlotBody(K.LABOR_PLOT_HEIGHT, "labor-across-plot");
   fill(across.slots.main, acrossBody.nodes);
@@ -148,8 +148,9 @@ export async function mount({ el, db, selection = {}, persist = null }) {
   const patch = (p) => store.set(p);
 
   function renderControls(s) {
-    fill(switchEl, viewSwitch(s.view, "Non-salary labor costs view",
-                              (view) => patch({ view })));
+    for (const host of switchHosts) {
+      fill(host, viewSwitch(s.view, "Non-salary labor costs view", (view) => patch({ view })));
+    }
 
     const activeCategory = CATEGORY_PILLS.findIndex(
       (c) => c.patch.category === s.category

@@ -22,7 +22,7 @@
    ========================================================================= */
 
 import { h, fill } from "../../ui/dom.js";
-import { moduleLayout, gridCell, singlePlotBody, sectionShell } from "../../ui/layout.js";
+import { moduleLayout, gridCell, singlePlotBody, sectionShell, foldableTop } from "../../ui/layout.js";
 import { topicTitle, viewSwitch, sectionBar, filterBar, textSlider,
          flagRow, chartHeading, chartFooter } from "../../ui/chrome.js";
 import { createStore } from "../../core/store.js";
@@ -60,8 +60,7 @@ export async function mount({ el, db, selection = {}, persist = null }) {
 
   const scenarioFrames = { scenarios, notice };
 
-  const switchEl = h("div");
-  const masthead = topicTitle("Firing costs", null, switchEl);
+  const masthead = topicTitle("Firing costs", null, null);
 
   const across = moduleLayout({
     topic: TOPIC, view: "across", subtitle: TXT.VIEW_SUBTITLE.across,
@@ -73,6 +72,7 @@ export async function mount({ el, db, selection = {}, persist = null }) {
     hasTopControls: false, hasPlotControls: true,
   });
   el.append(masthead, across.el, within.el);
+  const { switchHosts } = foldableTop(el, [across, within]);
 
   const cellCost = gridCell(FC_ACROSS_H, { id: "firing-across-plot_cost10" });
   /* The half-width pair: no `across-cell-full`, so the grid puts them side by
@@ -125,8 +125,9 @@ export async function mount({ el, db, selection = {}, persist = null }) {
   const pick = (key) => (value) => store.set({ [key]: value });
 
   function renderControls(s) {
-    fill(switchEl, viewSwitch(s.view, "Firing costs view",
-                              (view) => store.set({ view })));
+    for (const host of switchHosts) {
+      fill(host, viewSwitch(s.view, "Firing costs view", (view) => store.set({ view })));
+    }
 
     /* Only "How much it costs" has a filter. The other two sections get no
        bar at all rather than an empty strip with a top border. */

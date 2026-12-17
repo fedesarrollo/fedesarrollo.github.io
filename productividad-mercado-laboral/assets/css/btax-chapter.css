@@ -355,6 +355,51 @@
   border-radius: 4px;
 }
 
+/* The jurisdictions to compare: the panel's first row, small toggles. */
+.bt-pv-countries {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #EEF1F8;
+}
+
+.bt-pv-country-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.bt-pv-country {
+  all: unset;
+  cursor: pointer;
+  height: 28px;
+  padding: 0 10px;
+  font-size: 0.8125rem;
+  line-height: 26px;
+  color: var(--fede-texto);
+  background: var(--white);
+  border: 1px solid #B9C8F4;
+  border-radius: 4px;
+  box-sizing: border-box;
+}
+
+.bt-pv-country:hover {
+  border-color: var(--fede-azul);
+  color: var(--fede-azul);
+}
+
+.bt-pv-country.is-on {
+  color: var(--white);
+  background: var(--fede-navy);
+  border-color: var(--fede-navy);
+}
+
+.bt-pv-country:focus-visible {
+  outline: 2px solid var(--fede-azul);
+  outline-offset: 2px;
+}
+
 .bt-pv-zones {
   display: grid;
   grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1.3fr);
@@ -538,8 +583,7 @@
   border-bottom: 1px solid #EEF1F8;
 }
 
-.bt-pv-menu-actions button,
-.bt-pv-reset {
+.bt-pv-menu-actions button {
   all: unset;
   cursor: pointer;
   font-size: 0.8125rem;
@@ -609,6 +653,32 @@
 .bt-pv-seg button.is-on {
   color: var(--white);
   background: var(--fede-navy);
+}
+
+.bt-pv-reset {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 14px;
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--fede-navy);
+  background: var(--white);
+  border: 1px solid #B9C8F4;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background 120ms, border-color 120ms;
+}
+
+.bt-pv-reset:hover {
+  background: #EEF2FE;
+  border-color: var(--fede-navy);
+}
+
+.bt-pv-reset-icon {
+  display: inline-flex;
 }
 
 .bt-pv-seg button:focus-visible,

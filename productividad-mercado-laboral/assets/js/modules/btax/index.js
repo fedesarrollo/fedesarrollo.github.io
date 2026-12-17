@@ -31,7 +31,7 @@
    ========================================================================= */
 
 import { h, fill } from "../../ui/dom.js";
-import { moduleLayout, gridCell, sectionShell } from "../../ui/layout.js";
+import { moduleLayout, gridCell, sectionShell, foldableTop } from "../../ui/layout.js";
 import { topicTitle, viewSwitch, sectionBar, filterBar, filterCell, pillGroup,
          flagRow, chartHeading, chartFooter } from "../../ui/chrome.js";
 import { createStore } from "../../core/store.js";
@@ -78,8 +78,7 @@ export async function mount({ el, db, selection = {}, persist = null }) {
   const labelOf = (code) => shortLabel.get(code) ?? K.BTAX_CODE_TO_NAME[code] ?? code;
   const nameOf = (code) => K.BTAX_CODE_TO_NAME[code] ?? labelOf(code);
 
-  const switchEl = h("div");
-  const masthead = topicTitle("Business taxes", null, switchEl);
+  const masthead = topicTitle("Business taxes", null, null);
 
   const across = moduleLayout({
     topic: TOPIC, view: "across", subtitle: TXT.VIEW_SUBTITLE.across,
@@ -90,6 +89,8 @@ export async function mount({ el, db, selection = {}, persist = null }) {
     detailLabel: null, hasPlotControls: true,
   });
   el.append(masthead, across.el, within.el);
+
+  const { switchHosts } = foldableTop(el, [across, within]);
 
   /* ---- across: the rate, then the chapter's four sections -------------- */
   /* A block is a heading, an HTML body and a footer: the chapter's tables are
@@ -206,8 +207,9 @@ export async function mount({ el, db, selection = {}, persist = null }) {
   };
 
   function renderControls(s) {
-    fill(switchEl, viewSwitch(s.view, "Business taxes view",
-                              (view) => store.set({ view })));
+    for (const host of switchHosts) {
+      fill(host, viewSwitch(s.view, "Business taxes view", (view) => store.set({ view })));
+    }
 
     /* Five sections now: the rate, then the chapter's four. The Jurisdictions
        pill is shared by all of them -- in the chapter "all 16" against "Latin
@@ -352,7 +354,7 @@ export async function mount({ el, db, selection = {}, persist = null }) {
     const values = PV.dimValues(profileGrid.toRows(), C.chapterCodes(moments, s.scope));
     const relayout = () => { tableUi.profileSort = null; store.render(); };
     fillBlock(profileBlock, CT.profileHeading(s.scope),
-      [PV.pivotControls(pivotCfg, values, { labelOf, onLayout: relayout, onFilter: refreshPivot }),
+      [       PV.pivotControls(pivotCfg, values, { labelOf, nameOf, onLayout: relayout, onFilter: refreshPivot }),
        pivotParts.key,
        HT.hint("Drag the dimensions between Rows, Columns and Filter or summarise, and use the arrow on"
                + " each to choose which values to include. Click a column header to rank the rows,"

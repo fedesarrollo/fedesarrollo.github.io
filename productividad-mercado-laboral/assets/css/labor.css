@@ -1241,3 +1241,137 @@
 .firing-tenure-slider .irs {
   width: 100%;
 }
+
+/* ===========================================================================
+   The top box of every topic page: centred, and folding to its title
+   (foldableTop in ui/layout.js)
+   =========================================================================== */
+.top-foldable .topic-masthead,
+.top-foldable .topic-page > .labor-top-controls:first-child {
+  /* The box runs the content width, so its sides line up with the
+     Downloads button and the tables below. */
+  margin-left: 0;
+  margin-right: 0;
+}
+
+/* The tab hangs from the bottom edge of the white box, centred: a handle,
+   not a link. Open, it sits under the controls card; folded, the card is
+   hidden and it sits under the title. */
+.top-foldable .topic-page > .labor-top-controls:first-child {
+  margin-bottom: 0;
+}
+
+.top-fold-row {
+  display: flex;
+  justify-content: center;
+  margin: 0 0 18px;
+}
+
+.top-fold-tab {
+  all: unset;
+  position: relative;
+  top: -1px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 18px 7px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--fede-navy);
+  background: var(--white);
+  border: var(--hairline);
+  border-top: 1px solid var(--white);
+  border-radius: 0 0 8px 8px;
+  box-shadow: 0 6px 10px rgba(3, 47, 156, 0.06);
+  cursor: pointer;
+  transition: color 120ms, background 120ms;
+}
+
+.top-fold-tab:hover {
+  color: var(--fede-azul);
+  background: #F5F7FD;
+  border-top-color: #F5F7FD;
+}
+
+.top-fold-tab:focus-visible {
+  outline: 2px solid var(--fede-azul);
+  outline-offset: 2px;
+}
+
+.top-fold-chevron {
+  width: 7px;
+  height: 7px;
+  margin-top: 3px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(225deg);
+}
+
+.top-foldable.is-folded .top-fold-chevron {
+  transform: rotate(45deg);
+  margin-top: -3px;
+}
+
+.top-foldable.is-folded .topic-masthead-switch,
+.top-foldable.is-folded .topic-page > .labor-top-controls:first-child {
+  display: none;
+}
+
+.top-foldable.is-folded .topic-masthead {
+  border-bottom: var(--hairline);
+  border-radius: 4px;
+}
+
+/* Everything in the top box is centred: the title, the description, the
+   view switch under it, the section pills and the filters. */
+.top-foldable .topic-masthead {
+  justify-content: center;
+  text-align: center;
+}
+
+.top-foldable .topic-page > .labor-top-controls:first-child {
+  text-align: center;
+}
+
+.top-foldable .labor-top-controls .labor-view-desc {
+  margin-left: auto;
+  margin-right: auto;
+  /* The rule under the description moves to the switch row, so it spans the
+     same width as the rule above the jurisdictions. */
+  margin-bottom: 0;
+  padding-bottom: 18px;
+  border-bottom: none;
+}
+
+.top-foldable .topic-page > .labor-top-controls:first-child {
+  padding-bottom: 24px;
+}
+
+.top-switch-host {
+  display: flex;
+  justify-content: center;
+  margin: 0 0 18px;
+  padding-top: 18px;
+  border-top: var(--hairline);
+}
+
+.top-foldable .topic-masthead-main,
+.top-foldable .topic-masthead .topic-title-main {
+  text-align: center;
+}
+
+.top-switch-host .labor-view-switch {
+  margin: 0 auto;
+}
+
+.top-foldable .labor-top-controls .labor-category-bar,
+.top-foldable .labor-top-controls .labor-filter-group {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.top-foldable .labor-top-controls .labor-filter-choices,
+.top-foldable .labor-top-controls .labor-filter-bar {
+  justify-content: center;
+}

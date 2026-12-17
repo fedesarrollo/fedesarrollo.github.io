@@ -104,7 +104,7 @@ export function moveDim(cfg, dim, target, before = null) {
    so a filter menu stays open while several boxes are ticked. */
 let held = null;
 
-export function pivotControls(cfg, values, { labelOf, onLayout, onFilter }) {
+export function pivotControls(cfg, values, { labelOf, nameOf, onLayout, onFilter }) {
   const labelFor = (dim, v) => (dim === "code" ? labelOf(v) : v);
   const status = h("p.bt-pv-status", { role: "status", "aria-live": "polite" });
   const say = (msg) => { status.textContent = msg ?? ""; };
@@ -224,12 +224,18 @@ export function pivotControls(cfg, values, { labelOf, onLayout, onFilter }) {
     }, label)));
 
   const reset = h("button.bt-pv-reset", {
-    type: "button",
+    type: "button", title: "Back to the chapter's layout and every profile",
     onclick: () => { Object.assign(cfg, pivotDefaults()); held = null; onLayout(); },
-  }, "Reset table");
+  }, h("span.bt-pv-reset-icon", {
+    "aria-hidden": "true",
+    html: '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor"'
+      + ' stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">'
+      + '<path d="M2.5 8a5.5 5.5 0 1 0 1.7-3.97"/><path d="M2.5 2.5v3h3"/></svg>',
+  }), "Reset table");
 
   held = null;
   return h("div.bt-pv-controls", null,
+    countryBar(cfg, values.code, { labelOf, nameOf, onChange: onLayout }),
     zones,
     h("div.bt-pv-row", null,
       h("div.bt-pv-field.is-inline", null, h("span", null, "When a cell gathers several profiles, show the"), statPills),
@@ -237,13 +243,37 @@ export function pivotControls(cfg, values, { labelOf, onLayout, onFilter }) {
     status);
 }
 
-if (typeof document !== "undefined" && !window.__btPivotOutside) {
-  window.__btPivotOutside = true;
-  document.addEventListener("click", (ev) => {
-    for (const d of document.querySelectorAll("details.bt-pv-pick[open]")) {
-      if (!d.contains(ev.target)) d.open = false;
+/* ---- the jurisdictions to compare --------------------------------------- */
+
+/* The first row of the panel: one small toggle per jurisdiction. "All" shows
+   every one; from there a click keeps only that one, and further clicks add
+   or remove others. It is the same selection as the Jurisdiction chip's
+   filter. */
+function countryBar(cfg, codes, { labelOf, nameOf, onChange }) {
+  const sel = cfg.pick.code;
+  const all = !sel || codes.every((c) => sel.has(c));
+  const on = (c) => !all && sel.has(c);
+  const toggle = (c) => {
+    let next;
+    if (all) next = new Set([c]);
+    else {
+      next = new Set([...sel].filter((x) => codes.includes(x)));
+      if (next.has(c)) next.delete(c); else next.add(c);
     }
-  });
+    cfg.pick.code = next.size === 0 || codes.every((x) => next.has(x)) ? null : next;
+    onChange();
+  };
+  const n = all ? codes.length : codes.filter((c) => sel.has(c)).length;
+  const btn = (label, active, onclick, title = null) => h("button.bt-pv-country", {
+    type: "button", title, class: active ? "is-on" : null,
+    "aria-pressed": active ? "true" : "false", onclick,
+  }, label);
+  return h("div.bt-pv-countries", null,
+    h("span.bt-pv-zone-title", null,
+      all ? "Compare jurisdictions" : `Comparing ${n} of ${codes.length} jurisdictions`),
+    h("div.bt-pv-country-list", { role: "group", "aria-label": "Jurisdictions to compare" },
+      btn("All", all, () => { cfg.pick.code = null; onChange(); }),
+      codes.map((c) => btn(labelOf(c), on(c), () => toggle(c), nameOf(c)))));
 }
 
 /* ---- the table ------------------------------------------------------------ */

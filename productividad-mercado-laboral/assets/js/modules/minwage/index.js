@@ -21,7 +21,7 @@
    ========================================================================= */
 
 import { h, fill } from "../../ui/dom.js";
-import { moduleLayout, gridCell, singlePlotBody, sectionShell } from "../../ui/layout.js";
+import { moduleLayout, gridCell, singlePlotBody, sectionShell, foldableTop } from "../../ui/layout.js";
 import { topicTitle, viewSwitch, sectionBar, filterBar, filterCell, pillGroup,
          flagRow, chartHeading, chartFooter } from "../../ui/chrome.js";
 import { createStore } from "../../core/store.js";
@@ -56,8 +56,7 @@ export async function mount({ el, db, selection = {}, persist = null }) {
   const rateCounts = T.rateCounts(dispersion);
 
   /* ---- page shell ------------------------------------------------------- */
-  const switchEl = h("div");
-  const masthead = topicTitle("Minimum wages", null, switchEl);
+  const masthead = topicTitle("Minimum wages", null, null);
 
   const across = moduleLayout({
     topic: TOPIC, view: "across", subtitle: TXT.VIEW_SUBTITLE.across,
@@ -73,6 +72,7 @@ export async function mount({ el, db, selection = {}, persist = null }) {
   });
 
   el.append(masthead, across.el, within.el);
+  const { switchHosts } = foldableTop(el, [across, within]);
 
   /* ---- the across sections --------------------------------------------- */
   const cellLevel = gridCell(K.MW_CELL_H_LEVEL, { id: "minwage-across-plot_level" });
@@ -133,8 +133,9 @@ export async function mount({ el, db, selection = {}, persist = null }) {
   const pick = (key) => (value) => store.set({ [key]: value });
 
   function renderControls(s) {
-    fill(switchEl, viewSwitch(s.view, "Minimum wages view",
-                              (view) => store.set({ view })));
+    for (const host of switchHosts) {
+      fill(host, viewSwitch(s.view, "Minimum wages view", (view) => store.set({ view })));
+    }
 
     /* Row 1 picks the section, row 2 refines the chart it shows -- the same
        two-row shape as non-salary's category bar. ONE FILTER BAR PER SECTION,

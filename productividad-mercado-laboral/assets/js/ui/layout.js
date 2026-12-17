@@ -117,3 +117,38 @@ export function sectionShell(id, ...children) {
   const el = h("div.across-grid", { "data-section": id }, ...children);
   return { id, el, show: (on) => { el.hidden = !on; } };
 }
+
+/* THE TOP BOX FOLDS, on every topic page. The masthead carries the title
+   alone; the view switch goes in each view's card, under its description, and
+   a tab hanging under the white box hides the card, leaving the title. Open by
+   default. Each view has its own card, so each gets its own tab, right under
+   it; folding is shared by both. Returns the switch hosts, one per view, which
+   the module fills on every render (a node can only sit in one of them). */
+export function foldableTop(root, views) {
+  root.classList.add("top-foldable");
+  const switchHosts = [];
+  const tabs = [];
+  const setFolded = (folded) => {
+    root.classList.toggle("is-folded", folded);
+    for (const t of tabs) {
+      t.setAttribute("aria-expanded", folded ? "false" : "true");
+      t.querySelector(".top-fold-text").textContent = folded ? "Show filters" : "Hide filters";
+    }
+  };
+  for (const view of views) {
+    const card = view.el.querySelector(".topic-page > .labor-top-controls");
+    const host = h("div.top-switch-host");
+    switchHosts.push(host);
+    if (!card) continue;
+    const desc = card.querySelector(":scope > .labor-view-desc");
+    if (desc) desc.after(host); else card.prepend(host);
+    const tab = h("button.top-fold-tab", {
+      type: "button", "aria-expanded": "true",
+      onclick: () => setFolded(!root.classList.contains("is-folded")),
+    }, h("span.top-fold-text", null, "Hide filters"),
+       h("span.top-fold-chevron", { "aria-hidden": "true" }));
+    tabs.push(tab);
+    card.after(h("div.top-fold-row", null, tab));
+  }
+  return { switchHosts };
+}

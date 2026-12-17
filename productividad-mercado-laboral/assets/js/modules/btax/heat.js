@@ -132,12 +132,12 @@ export function hideTip() {
   if (tipEl) tipEl.classList.remove("is-on");
 }
 
-const withTip = (el, lines) => {
+export const withTip = (el, lines) => {
   TIPS.set(el, lines);
   return el;
 };
 
-function wire(table) {
+export function wire(table) {
   let hot = [];
   const cool = () => {
     for (const el of hot) el.classList.remove("is-hot");
@@ -171,7 +171,7 @@ function wire(table) {
 
 /* A sortable column header. `sort` is {key, dir} or null; the first click on
    a column ranks it high to low, the next one low to high. */
-function sortHead(label, key, { sort, onSort, cls = null, col = null, what = label }) {
+export function sortHead(label, key, { sort, onSort, cls = null, col = null, what = label }) {
   const active = sort?.key === key;
   const attrs = {
     scope: "col",
@@ -193,7 +193,7 @@ function sortHead(label, key, { sort, onSort, cls = null, col = null, what = lab
 
 /* The first header: a plain label in the default order, a button back to it
    once the table has been re-ranked. */
-function orderHead(sort, onSort, label = "Jurisdiction") {
+export function orderHead(sort, onSort, label = "Jurisdiction") {
   if (!onSort || !sort) {
     return h("th.bt-heat-corner.bt-heat-sticky", { scope: "col" }, label);
   }
@@ -218,7 +218,7 @@ function jurisCell(code, { labelOf, nameOf, onPick, rowspan = 1 }) {
 
 /* Rank `codes` by `value(code)`; null values sink to the bottom in both
    directions, ties keep the incoming order. */
-function rank(codes, value, dir) {
+export function rank(codes, value, dir) {
   const pos = new Map(codes.map((c, i) => [c, i]));
   return [...codes].sort((x, y) => {
     const a = value(x);

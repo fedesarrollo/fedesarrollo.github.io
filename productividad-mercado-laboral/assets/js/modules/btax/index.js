@@ -43,19 +43,16 @@ import * as TXT from "./text.js";
 import * as C from "./chapter.js";
 import * as HT from "./heat.js";
 import * as CT from "./chapter-text.js";
+import * as PV from "./pivot.js";
 
 const TOPIC = "btax";
 
 /* The fields a shared link carries, after the topic and the view.
    Anything equal to its default is omitted, so the common URL stays
    `#/btax`. */
-const SHARE_FIELDS = ["scope", "panel", "layer", "section", "code", "size", "age"];
+const SHARE_FIELDS = ["scope", "panel", "layer", "section", "code", "age"];
 
-/* The profile table's two filters, as the URL spells them. */
-const SIZE_KEYS = { all: "all", simplified: "Simplified regime", smaller: "Smaller",
-                    middle: "Middle", larger: "Larger" };
-const SIZE_PILLS = { all: "All", simplified: "Simplified regime", smaller: "Smaller",
-                     middle: "Middle", larger: "Larger" };
+/* By country's age filter, as the URL spells it. */
 const AGE_PILLS = { both: "Both", established: "Established", younger: "Younger" };
 
 export async function mount({ el, db, selection = {}, persist = null }) {
@@ -148,7 +145,6 @@ export async function mount({ el, db, selection = {}, persist = null }) {
     layer: C.LAYERS[0],                        /* b2 | b3 | b4, for "drivers" */
     section: WITHIN_SECTIONS[0],               /* the By-country section */
     code: K.BTAX_WITHIN_DEFAULT,
-    size: "all",                               /* the profile table's rows */
     age: "both",                               /* and its cells */
   }, {
     onRender: render,
@@ -162,7 +158,6 @@ export async function mount({ el, db, selection = {}, persist = null }) {
       layer: C.LAYERS.includes(s.layer) ? s.layer : C.LAYERS[0],
       section: WITHIN_SECTIONS.includes(s.section) ? s.section : WITHIN_SECTIONS[0],
       code: K.BTAX_WITHIN_CODES.includes(s.code) ? s.code : K.BTAX_WITHIN_DEFAULT,
-      size: s.size in SIZE_KEYS ? s.size : "all",
       age: s.age in AGE_PILLS ? s.age : "both",
     }),
   });
@@ -232,12 +227,6 @@ export async function mount({ el, db, selection = {}, persist = null }) {
           ? filterCell("Profiles counted",
                        pillGroup(C.LAYERS.map((value) => ({ value, label: C.LAYER_LABELS[value] })),
                                  s.layer, pick("layer")))
-          : null,
-        s.panel === "profile"
-          ? filterCell("Firm size", pills(SIZE_PILLS, s.size, pick("size")))
-          : null,
-        s.panel === "profile"
-          ? filterCell("Firm age", pills(AGE_PILLS, s.age, pick("age")))
           : null,
       ], { isLead: acrossSections === null }));
 
@@ -350,30 +339,55 @@ export async function mount({ el, db, selection = {}, persist = null }) {
     split: anySplit,
   });
 
+  /* ---- the pivot table ---------------------------------------------------- */
+  /* Its layout and filters live here, not in the URL: a pivot is a way of
+     reading the table, and a reader ticks a dozen boxes on the way to one.
+     A filter redraws only the table, so an open dropdown stays open. */
+  const pivotCfg = PV.pivotDefaults();
+  const pivotParts = { key: h("div"), caption: h("div"), table: h("div") };
+  let pivotCsv = null;
+
+  function drawPivot(s) {
+    const withUs = s.scope !== "lac";
+    const values = PV.dimValues(profileGrid.toRows(), C.chapterCodes(moments, s.scope));
+    const relayout = () => { tableUi.profileSort = null; store.render(); };
+    fillBlock(profileBlock, CT.profileHeading(s.scope),
+      [PV.pivotControls(pivotCfg, values, { labelOf, onLayout: relayout, onFilter: refreshPivot }),
+       pivotParts.key,
+       HT.hint("Drag the dimensions between Rows, Columns and Filter or summarise, and use the arrow on"
+               + " each to choose which values to include. Click a column header to rank the rows,"
+               + " a jurisdiction to open its own page; hover a cell for the detail."),
+       pivotParts.caption, pivotParts.table],
+      CT.profileFooter(withUs));
+    refreshPivot();
+    return { table: pivotCsv };
+  }
+
+  function refreshPivot() {
+    const s = store.get();
+    const grid = profileGrid.toRows();
+    const values = PV.dimValues(grid, C.chapterCodes(moments, s.scope));
+    const { table, caption, download, anySplit } = PV.pivotTable(grid, values, pivotCfg, {
+      labelOf, nameOf, sort: tableUi.profileSort, onPick: openProfile,
+      onSort: (key) => {
+        const cur = tableUi.profileSort;
+        tableUi.profileSort = key === null ? null
+          : cur?.key === key ? { key, dir: cur.dir === "desc" ? "asc" : "desc" }
+          : { key, dir: "desc" };
+        refreshPivot();
+      },
+    });
+    fill(pivotParts.key, rateKey(anySplit));
+    fill(pivotParts.caption, h("p.bt-pv-caption", null, caption));
+    fill(pivotParts.table, table);
+    pivotCsv = download;
+  }
+
   function renderChapter(s) {
     const withUs = s.scope !== "lac";
     const codes = C.chapterCodes(moments, s.scope);
 
-    if (s.panel === "profile") {
-      const grid = profileGrid.toRows();
-      const size = SIZE_KEYS[s.size];
-      const { table, anySplit } = HT.profileTable(grid, codes, {
-        labelOf, nameOf, size, age: s.age,
-        ariaLabel: "Statutory corporate income tax rate by jurisdiction, firm size and sector",
-        sort: tableUi.profileSort, onSort: sortWith("profileSort"), onPick: openProfile,
-      });
-      fillBlock(profileBlock, CT.profileHeading(s.scope),
-                [rateKey(anySplit),
-                 HT.hint(size === "all"
-                   ? "Click a sector to rank the jurisdictions by its rate (middle-size firms,"
-                     + " the chapter's benchmark) and a jurisdiction to open its own page."
-                     + " Hover a cell for the detail."
-                   : "Click a sector to rank the jurisdictions by its rate and a jurisdiction"
-                     + " to open its own page. Hover a cell for the detail."),
-                 table],
-                CT.profileFooter(withUs));
-      return { table: HT.profileDownload(grid, codes, labelOf, { size, age: s.age }) };
-    }
+    if (s.panel === "profile") return drawPivot(s);
 
     /* drivers */
     const fig = C.driversFigure({ r2 }, s);
@@ -441,7 +455,7 @@ export async function mount({ el, db, selection = {}, persist = null }) {
   const refreshAcross = wireDownloads(
     { csvButton: across.slots.downloadCsv, tableSlot: across.slots.downloadTable },
     () => ({
-      csv: store.table(),
+      csv: store.get().panel === "profile" ? pivotCsv : store.table(),
       xlsx: T.citDownload(citMatrix),
       names: { csv: `Business_Taxes_Data_${today()}.csv`,
                xlsx: `Business_Taxes_CIT_${today()}.xlsx`,
